@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+
+{% block title %}Iniciar Sesión - Sistema Electoral{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-4">
+        <div class="card">
+            <div class="card-header text-center">
+                <h4>Iniciar Sesión</h4>
+                <p class="text-muted">Sistema Electoral E-14/E-24</p>
+            </div>
+            <div class="card-body">
+                <form id="loginForm">
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <input type="email" class="form-control" id="email" name="email" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Contraseña</label>
+                        <input type="password" class="form-control" id="password" name="password" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary">Iniciar Sesión</button>
+                    </div>
+                </form>
+                
+                <div class="mt-3 text-center">
+                    <a href="#" onclick="showResetPassword()">¿Olvidaste tu contraseña?</a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Modal para resetear contraseña -->
+        <div class="modal fade" id="resetPasswordModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Resetear Contraseña</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="resetPasswordForm">
+                            <div class="mb-3">
+                                <label for="resetEmail" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="resetEmail" name="email" required>
+                            </div>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-warning">Resetear Contraseña</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData);
+    
+    try {
+        const response = await APIClient.post('/auth/login', data);
+        
+        if (response.success) {
+            // Guardar tokens
+            localStorage.setItem('access_token', response.data.tokens.access_token);
+            localStorage.setItem('refresh_token', response.data.tokens.refresh_token);
+            
+            // Redirigir según el rol
+            const userRole = response.data.user.rol;
+            switch(userRole) {
+                case 'testigo_electoral':
+                    window.location.href = '/testigo/dashboard';
+                    break;
+                case 'coordinador_puesto':
+                case 'coordinador_municipal':
+                case 'coordinador_departamental':
+                    window.location.href = '/coordinador/dashboard';
+                    break;
+                case 'auditor':
+                    window.location.href = '/auditor/dashboard';
+                    break;
+                case 'sistemas':
+                    window.location.href = '/admin/dashboard';
+                    break;
+                default:
+                    window.location.href = '/dashboard';
+            }
+        }
+    } catch (error) {
+        Utils.showAlert('Error al iniciar sesión: ' + error.message, 'danger');
+    }
+});
+
+document.getElementById('resetPasswordForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData);
+    
+    try {
+        const response = await APIClient.post('/auth/reset-password', data);
+        
+        if (response.success) {
+            Utils.showAlert('Se ha enviado una nueva contraseña temporal', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('resetPasswordModal')).hide();
+            
+            // En desarrollo, mostrar la contraseña temporal
+            if (response.data && response.data.temporary_password) {
+                Utils.showAlert(`Contraseña temporal: ${response.data.temporary_password}`, 'info');
+            }
+        }
+    } catch (error) {
+        Utils.showAlert('Error al resetear contraseña: ' + error.message, 'danger');
+    }
+});
+
+function showResetPassword() {
+    new bootstrap.Modal(document.getElementById('resetPasswordModal')).show();
+}
+</script>
+{% endblock %}
